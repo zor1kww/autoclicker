@@ -7,7 +7,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.*
 import android.os.Build
 import android.os.Handler
@@ -17,7 +16,6 @@ import android.view.*
 import android.view.accessibility.AccessibilityEvent
 import android.widget.*
 import kotlin.math.max
-import kotlin.math.min
 
 class ClickerService : AccessibilityService() {
 
@@ -26,7 +24,7 @@ class ClickerService : AccessibilityService() {
         private const val NOTIF_ID = 1
         private const val MIN_CPS = 1
         private const val MAX_CPS = 30
-        private const val TARGET_VIEW_SIZE = 52 // px, размер красного маркера
+        private const val TARGET_VIEW_SIZE = 52
     }
 
     private lateinit var wm: WindowManager
@@ -35,8 +33,6 @@ class ClickerService : AccessibilityService() {
     private lateinit var panelParams: WindowManager.LayoutParams
     private lateinit var targetParams: WindowManager.LayoutParams
 
-    // Отдельный поток для планировщика кликов — UI-поток свободен,
-    // поэтому камера и остальной экран не фризят.
     private val clickThread = HandlerThread("click-loop").apply { start() }
     private val clickHandler = Handler(clickThread.looper)
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -66,7 +62,6 @@ class ClickerService : AccessibilityService() {
         buildPanel()
     }
 
-    // ---------- Уведомление FGS ----------
     private fun startForegroundNotification() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -83,7 +78,6 @@ class ClickerService : AccessibilityService() {
         startForeground(NOTIF_ID, notif)
     }
 
-    // ---------- Красный маркер цели ----------
     private fun buildTargetMarker() {
         val marker = object : View(this) {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -146,7 +140,6 @@ class ClickerService : AccessibilityService() {
         clickY = targetParams.y + TARGET_VIEW_SIZE / 2f
     }
 
-    // ---------- Панель управления ----------
     @SuppressLint("ClickableViewAccessibility")
     private fun buildPanel() {
         val panel = LinearLayout(this).apply {
@@ -205,8 +198,6 @@ class ClickerService : AccessibilityService() {
             y = 180
         }
 
-        // Перетаскивание панели: только если потянули за «шапку» — за саму кнопку
-        // работает обычный клик, за слайдер — обычный seek.
         var dragging = false
         var dragDx = 0f; var dragDy = 0f
         var downX = 0f; var downY = 0f
@@ -217,7 +208,6 @@ class ClickerService : AccessibilityService() {
                     dragDx = e.rawX - panelParams.x
                     dragDy = e.rawY - panelParams.y
                     dragging = false
-                    // Не перехватываем, пусть дочерние виджеты работают
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -226,8 +216,6 @@ class ClickerService : AccessibilityService() {
                         kotlin.math.abs(e.rawY - downY)
                     )
                     if (!dragging && moved > 12f) {
-                        // Потянули за левый «хват» (область кнопки) — двигаем панель.
-                        // Иначе отдаём событие виджету.
                         val handleZone = e.rawX < panelParams.x + 140
                         if (handleZone) dragging = true
                     }
